@@ -11,8 +11,9 @@
 <meta name="theme-color" content="#4fb3e8">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f8fb,#0b1726);--card:light-dark(#fff,#12233a);--ink:light-dark(#10223a,#e8f0f8);--mut:light-dark(#4d6178,#9fb3c8);--line:light-dark(#d8e3ec,#22374f);--sky:#4fb3e8;--band:light-dark(#4fb3e8,#123c5c);--bandink:light-dark(#0b1a2c,#eaf5fd);--or:#ff7a1a;--in:light-dark(#0f7a4a,#4fd39a);--out:light-dark(#b8430b,#ff9a55)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:var(--ld0);--card:var(--ld1);--ink:var(--ld2);--mut:var(--ld3);--line:var(--ld4);--sky:#4fb3e8;--band:var(--ld5);--bandink:var(--ld6);--or:#ff7a1a;--in:var(--ld7);--out:var(--ld8)}
+:root{--ld0:#f4f8fb;--ld1:#fff;--ld2:#10223a;--ld3:#4d6178;--ld4:#d8e3ec;--ld5:#4fb3e8;--ld6:#0b1a2c;--ld7:#0f7a4a;--ld8:#b8430b;--ld9:#7a1d00;--ld10:#fff1e6;--ld11:#9a3c00}
+@media(prefers-color-scheme:dark){:root{--ld0:#0b1726;--ld1:#12233a;--ld2:#e8f0f8;--ld3:#9fb3c8;--ld4:#22374f;--ld5:#123c5c;--ld6:#eaf5fd;--ld7:#4fd39a;--ld8:#ff9a55;--ld9:#ffb07a;--ld10:#3a2412;--ld11:#ffb07a}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:-apple-system,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
@@ -28,7 +29,7 @@ h1{font-size:clamp(24px,4vw,34px)}
 .kpis small{display:block;font-size:14px;opacity:.85}
 .big{font-size:clamp(34px,7vw,52px)}
 .mid{font-family:-apple-system,system-ui;font-weight:600;font-size:clamp(20px,3.4vw,28px)}
-.neg{color:light-dark(#7a1d00,#ffb07a)}
+.neg{color:var(--ld9)}
 @media(max-width:700px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis>div:first-child{grid-column:1/-1}}
 main{padding:20px 0 40px;display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
@@ -70,7 +71,7 @@ li.m:hover{background:var(--bg)}
 .c1{font-weight:600}.c2{font-size:13px;color:var(--mut)}
 .amt{font-family:-apple-system,system-ui;font-weight:600;font-size:18px;text-align:end;font-variant-numeric:tabular-nums}
 .amt.ingreso{color:var(--in)}.amt.egreso{color:var(--out)}
-.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;background:light-dark(#fff1e6,#3a2412);color:light-dark(#9a3c00,#ffb07a);margin-left:6px;font-weight:600}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;background:var(--ld10);color:var(--ld11);margin-left:6px;font-weight:600}
 .empty{color:var(--mut);padding:16px 4px}
 .status{font-size:13px;opacity:.85;margin-top:6px}
 .msi li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
@@ -78,6 +79,7 @@ li.m:hover{background:var(--bg)}
 </style>
 </head>
 <body>
+<script>addEventListener("error",e=>{const d=document.getElementById("status");if(d)d.textContent="Error: "+e.message})</script>
 <header>
  <div class="wrap">
   <div class="top">
