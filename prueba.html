@@ -1,0 +1,10 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba</title></head>
+<body style="background:#4fb3e8;color:#10223a;font:22px -apple-system,sans-serif;padding:40px">
+<h1>Conexión OK</h1><p id="r">Revisando…</p>
+<script>
+var out=[];out.push("Navegador: "+navigator.userAgent);
+try{localStorage.setItem("t","1");out.push("Almacenamiento: OK")}catch(e){out.push("Almacenamiento: ERROR "+e.message)}
+out.push("Service worker: "+("serviceWorker" in navigator?"sí":"no"));
+if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)navigator.serviceWorker.getRegistrations().then(function(r){out.push("SW registrados: "+r.length);show()});
+function show(){document.getElementById("r").innerHTML=out.join("<br>")}show();
+</script></body></html>
