@@ -130,7 +130,15 @@ li.m:hover{background:var(--bg)}
    <div class="btns" style="margin-top:12px"><button class="btn alt" id="copy" type="button">Copiar mes como tabla (CSV)</button></div>
   </section>
   <section class="card"><h2>Compras a meses sin intereses</h2><ul class="msi" id="msi"></ul></section>
-  <section class="card"><h2>Respaldo</h2><p class="c2">Tus datos viven solo en este iPhone. Haz un respaldo de vez en cuando y guárdalo en Archivos o mándatelo por correo.</p>
+  <section class="card"><h2>Respaldo en la nube</h2>
+   <div id="cOut"><p class="c2">Crea tu cuenta una sola vez para respaldar y sincronizar tus movimientos automáticamente. Solo tú puedes verlos. Sin internet sigues capturando y se suben cuando haya señal.</p>
+    <label>Correo<input id="cEmail" type="email" autocomplete="username" inputmode="email" placeholder="tu@correo.com"></label>
+    <label style="margin-top:10px">Contraseña (mínimo 8 caracteres)<input id="cPass" type="password" autocomplete="current-password"></label>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="cGo" type="button">Entrar</button><button class="btn alt" id="cNew" type="button">Crear cuenta</button></div></div>
+   <div id="cIn" hidden><p>Conectado como <b id="cWho"></b></p><p class="c2" id="cLast"></p>
+    <div class="btns"><button class="btn alt" id="cNow" type="button">Sincronizar ahora</button><button class="btn alt" id="cExit" type="button">Cerrar sesión</button></div></div>
+   <div class="msg" id="cMsg" role="status"></div></section>
+  <section class="card"><h2>Respaldo manual</h2><p class="c2">Opcional. Sirve para pasar datos de otra versión de la app: copia el respaldo allá y pégalo aquí.</p>
    <div class="btns"><button class="btn alt" id="bak" type="button">Copiar respaldo</button></div>
    <label style="margin-top:10px">Restaurar o combinar respaldo<textarea id="impTxt" placeholder="Pega aquí un respaldo"></textarea></label>
    <div class="btns" style="margin-top:8px"><button class="btn alt" id="imp" type="button">Combinar con mis datos</button></div>
@@ -139,6 +147,7 @@ li.m:hover{background:var(--bg)}
 </main>
 </div>
 
+<script src="supabase.js"></script>
 <script>
 {
 const CATS={egreso:["Alimentos y súper","Restaurantes y comida fuera","Transporte y gasolina","Vivienda y servicios","Salud","Educación e inversión","Suscripciones y apps","Ropa y cuidado personal","Entretenimiento","Hogar","Tarjetas y deudas","Otros egresos"],ingreso:["Sueldo","Honorarios y servicios","Cursos y capacitación","Ventas","Reembolsos","Rendimientos","Otros ingresos"]};
@@ -225,19 +234,77 @@ $("copy").addEventListener("click",async()=>{
 });
 addEventListener("claude:export",e=>e.detail.setRows("#list",st.rows.filter(r=>r.fecha?.startsWith(st.mes)).map(r=>({Fecha:r.fecha,Tipo:r.tipo,Monto:r.monto,Concepto:r.concepto,Categoría:r.categoria,"Forma de pago":r.pago,MSI:r.msi==null?"":(r.msi||"por confirmar"),Nota:r.nota||""}))));
 
-const KEY="misgastos.movs.v1";
+const KEY="misgastos.movs.v1",LP="misgastos.lastpull",SB_URL="https://dgdpaqpqcaznmqhyvqos.supabase.co",SB_KEY="sb_publishable_4wG9Y79LCE6JBZ1uqoWXHA_baYV-ObA";
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch{return null}};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st.rows));return true}catch(e){$("status").textContent="No se pudo guardar en el teléfono: "+e.message;return false}};
+let all=(load()||[]);
 const norm=x=>({...x,monto:Number(x.monto)||0,fecha:String(x.fecha||""),concepto:String(x.concepto||""),categoria:String(x.categoria||"Sin categoría"),pago:String(x.pago||"")});
-let saved=load();
-if(!saved)saved=[];
-st.rows=saved.map(norm);
+all=all.map(norm);
+const vis=()=>{st.rows=all.filter(r=>!r.borrado)};vis();
+const save=()=>{vis();try{localStorage.setItem(KEY,JSON.stringify(all));return true}catch(e){$("status").textContent="No se pudo guardar en el teléfono: "+e.message;return false}};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-st.db={collection:()=>({doc:id=>{const k=id||uid();return{set:async d=>{const i=st.rows.findIndex(r=>r.id===k);const r=norm({...d,id:k});if(i<0)st.rows.push(r);else st.rows[i]=r;if(!save())throw new Error("sin espacio");render()},delete:async()=>{st.rows=st.rows.filter(r=>r.id!==k);save();render()}}}})};
-const upd=()=>$("status").textContent=`${st.rows.length} movimientos guardados en este iPhone · funciona sin internet`;
+const put=r=>{const i=all.findIndex(x=>x.id===r.id);if(i<0)all.push(r);else all[i]=r};
+st.db={collection:()=>({doc:id=>{const k=id||uid();return{
+ set:async d=>{put(norm({...d,id:k,actualizado:new Date().toISOString(),sucio:true,borrado:false}));if(!save())throw new Error("sin espacio");render();pronto()},
+ delete:async()=>{const r=all.find(x=>x.id===k);if(r){put({...r,borrado:true,actualizado:new Date().toISOString(),sucio:true});save();render();pronto()}}}}})};
+// ---- nube
+let sb=null,ses=null,syncing=false,lastOk=null,cloudMsg="";
+try{sb=window.supabase?.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}catch(e){sb=null}
+const pend=()=>all.filter(r=>r.sucio).length;
+function upd(){
+ const p=pend();
+ $("status").textContent=`${st.rows.length} movimientos · `+(ses?(p?`${p} por subir a la nube`:"respaldados en la nube"):"guardados solo en este teléfono")+" · funciona sin internet";
+ $("cOut").hidden=!!ses;$("cIn").hidden=!ses;
+ if(ses){$("cWho").textContent=ses.user.email||"";$("cLast").textContent=lastOk?("Última sincronización: "+lastOk.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})):(navigator.onLine?"Sincronizando…":"Sin internet: se subirá cuando haya señal")}
+ $("cMsg").textContent=cloudMsg;
+}
 const _r=render;render=()=>{_r();upd()};
+async function sync(){
+ if(!sb||!ses||syncing||!navigator.onLine)return;syncing=true;
+ try{
+  const dirty=all.filter(r=>r.sucio);
+  if(dirty.length){
+   const rows=dirty.map(r=>{const{sucio,...d}=r;return{user_id:ses.user.id,id:r.id,data:d,actualizado:r.actualizado||new Date().toISOString(),borrado:!!r.borrado}});
+   const{error}=await sb.from("movs").upsert(rows,{onConflict:"user_id,id"});if(error)throw error;
+   dirty.forEach(r=>{const x=all.find(y=>y.id===r.id);if(x&&x.actualizado===r.actualizado)delete x.sucio});
+  }
+  const lpk=LP+"."+ses.user.id;let lp=localStorage.getItem(lpk)||"1970-01-01T00:00:00Z",more=true;
+  while(more){
+   const{data,error}=await sb.from("movs").select("id,data,actualizado,borrado,servidor").gt("servidor",lp).order("servidor").limit(500);if(error)throw error;
+   data.forEach(d=>{const loc=all.find(x=>x.id===d.id);const rem=norm({...d.data,id:d.id,actualizado:d.actualizado,borrado:d.borrado});
+    if(!loc||(!loc.sucio&&(rem.actualizado||"")>=(loc.actualizado||""))||(loc.sucio&&(rem.actualizado||"")>(loc.actualizado||"")))put(rem)});
+   if(data.length)lp=data[data.length-1].servidor;more=data.length===500;
+  }
+  localStorage.setItem(lpk,lp);save();lastOk=new Date();cloudMsg="";
+ }catch(e){cloudMsg="No se pudo sincronizar: "+(e.message||e)}
+ finally{syncing=false;render()}
+}
+let tmr=null;const pronto=()=>{clearTimeout(tmr);tmr=setTimeout(sync,1500)};
+if(sb){
+ sb.auth.getSession().then(({data})=>{ses=data.session;render();sync()});
+ sb.auth.onAuthStateChange((ev,s)=>{const was=ses?.user.id;ses=s;if(s&&s.user.id!==was){all.forEach(r=>r.sucio=true);sync()}render()});
+}else cloudMsg="La nube no está disponible en este momento; tus datos siguen guardados en el teléfono.";
+addEventListener("online",sync);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
+setInterval(()=>{if(!document.hidden)sync()},60000);
+async function auth(nuevo){
+ const email=$("cEmail").value.trim(),password=$("cPass").value;
+ if(!/^\S+@\S+\.\S+$/.test(email)){cloudMsg="Escribe un correo válido.";return upd()}
+ if(password.length<8){cloudMsg="La contraseña debe tener al menos 8 caracteres.";return upd()}
+ if(!navigator.onLine){cloudMsg="Necesitas internet para entrar la primera vez.";return upd()}
+ if(!sb){cloudMsg="La nube no está disponible.";return upd()}
+ $("cGo").disabled=$("cNew").disabled=true;cloudMsg=nuevo?"Creando cuenta…":"Entrando…";upd();
+ const{data,error}=nuevo?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
+ $("cGo").disabled=$("cNew").disabled=false;
+ if(error)cloudMsg=(nuevo?"No se pudo crear la cuenta: ":"No se pudo entrar: ")+(/Invalid login/i.test(error.message)?"correo o contraseña incorrectos.":error.message);
+ else{cloudMsg="";$("cPass").value="";if(nuevo&&!data.session)cloudMsg="Cuenta creada. Ahora toca Entrar."}
+ upd();
+}
+$("cGo").addEventListener("click",()=>auth(false));
+$("cNew").addEventListener("click",()=>auth(true));
+$("cNow").addEventListener("click",sync);
+$("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerrar sesión"){$("cExit").textContent="¿Seguro? Toca otra vez";return}$("cExit").textContent="Cerrar sesión";await sb.auth.signOut();ses=null;render()});
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
-$("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const i=st.rows.findIndex(r=>r.id===id);const r=norm({...x,id});if(i<0){st.rows.push(r);n++}else if((r.actualizado||"")>(st.rows[i].actualizado||"")){st.rows[i]=r;n++}});save();render();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
+$("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
 try{navigator.storage?.persist?.()}catch{}
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 render();
