@@ -93,7 +93,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="5">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="6">Guardado en este iPhone · funciona sin internet</div>
  </div>
 </header>
 
@@ -262,7 +262,7 @@ $("fFoto").addEventListener("change",async e=>{
  try{
   m.textContent="Preparando el lector…";await loadTess();
   const img=await prepImg(f);m.textContent="Leyendo el ticket… 0%";
-  const w=await Tesseract.createWorker("spa",1,{workerPath:OCR+"worker.min.js",corePath:OCR,langPath:OCR,gzip:true,logger:x=>{if(x.status==="recognizing text")m.textContent="Leyendo el ticket… "+Math.round(x.progress*100)+"%"}});
+  const w=await Tesseract.createWorker("spa",1,{workerPath:OCR+"worker.min.js",workerBlobURL:false,corePath:OCR,langPath:OCR,gzip:true,logger:x=>{if(x.status==="recognizing text")m.textContent="Leyendo el ticket… "+Math.round(x.progress*100)+"%"}});
   const res=await w.recognize(img);await w.terminate();
   const r=parseTicket(res.data.text||"");
   if(!st.edit)setTipo("egreso");
