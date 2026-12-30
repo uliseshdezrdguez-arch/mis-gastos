@@ -92,7 +92,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="4">Guardado en este iPhone · funciona sin internet</div>
  </div>
 </header>
 
@@ -237,10 +237,15 @@ addEventListener("claude:export",e=>e.detail.setRows("#list",st.rows.filter(r=>r
 const KEY="misgastos.movs.v1",LP="misgastos.lastpull",SB_URL="https://dgdpaqpqcaznmqhyvqos.supabase.co",SB_KEY="sb_publishable_4wG9Y79LCE6JBZ1uqoWXHA_baYV-ObA";
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch{return null}};
 let all=(load()||[]);
+// copia de seguridad en IndexedDB (por si iOS limpia localStorage)
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open("misgastos",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+const idbPut=v=>idb().then(d=>new Promise(ok=>{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,"movs");t.oncomplete=ok;t.onerror=ok})).catch(()=>{});
+const idbGet=()=>idb().then(d=>new Promise(ok=>{const r=d.transaction("kv").objectStore("kv").get("movs");r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})).catch(()=>null);
 const norm=x=>({...x,monto:Number(x.monto)||0,fecha:String(x.fecha||""),concepto:String(x.concepto||""),categoria:String(x.categoria||"Sin categoría"),pago:String(x.pago||"")});
 all=all.map(norm);
 const vis=()=>{st.rows=all.filter(r=>!r.borrado)};vis();
-const save=()=>{vis();try{localStorage.setItem(KEY,JSON.stringify(all));return true}catch(e){$("status").textContent="No se pudo guardar en el teléfono: "+e.message;return false}};
+const save=()=>{vis();const j=JSON.stringify(all);idbPut(j);try{localStorage.setItem(KEY,j);return true}catch(e){$("status").textContent="No se pudo guardar en el teléfono: "+e.message;return false}};
+idbGet().then(j=>{let b;try{b=JSON.parse(j||"[]")}catch{b=[]}let n=0;b.forEach(x=>{const r=norm(x),l=all.find(y=>y.id===r.id);if(!l||(r.actualizado||"")>(l.actualizado||"")){put(r);n++}});if(n||!b.length)save();if(n)render()});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const put=r=>{const i=all.findIndex(x=>x.id===r.id);if(i<0)all.push(r);else all[i]=r};
 st.db={collection:()=>({doc:id=>{const k=id||uid();return{
@@ -267,7 +272,7 @@ async function sync(){
    const{error}=await sb.from("movs").upsert(rows,{onConflict:"user_id,id"});if(error)throw error;
    dirty.forEach(r=>{const x=all.find(y=>y.id===r.id);if(x&&x.actualizado===r.actualizado)delete x.sucio});
   }
-  const lpk=LP+"."+ses.user.id;let lp=localStorage.getItem(lpk)||"1970-01-01T00:00:00Z",more=true;
+  const lpk=LP+"."+ses.user.id;if(!all.length)localStorage.removeItem(lpk);let lp=localStorage.getItem(lpk)||"1970-01-01T00:00:00Z",more=true;
   while(more){
    const{data,error}=await sb.from("movs").select("id,data,actualizado,borrado,servidor").gt("servidor",lp).order("servidor").limit(500);if(error)throw error;
    data.forEach(d=>{const loc=all.find(x=>x.id===d.id);const rem=norm({...d.data,id:d.id,actualizado:d.actualizado,borrado:d.borrado});
@@ -306,7 +311,7 @@ $("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerra
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
 $("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
 try{navigator.storage?.persist?.()}catch{}
-if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
 render();
 }
 </script>
