@@ -97,7 +97,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="7">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="8">Guardado en este iPhone · funciona sin internet</div>
   <div class="login" id="loginBar" hidden><span>No has iniciado sesión: aquí no se ven tus movimientos de la nube.</span><a href="#nube" id="loginGo">Entrar</a></div>
  </div>
 </header>
@@ -145,7 +145,7 @@ li.m:hover{background:var(--bg)}
     <div class="btns" style="margin-top:8px"><button class="btn" id="cGo" type="button">Entrar</button><button class="btn alt" id="cNew" type="button">Crear cuenta</button></div></div>
    <div id="cIn" hidden><p>Conectado como <b id="cWho"></b></p><p class="c2" id="cLast"></p>
     <div class="btns"><button class="btn alt" id="cNow" type="button">Sincronizar ahora</button><button class="btn alt" id="cExit" type="button">Cerrar sesión</button></div></div>
-   <div class="msg" id="cMsg" role="status"></div></section>
+   <div class="msg" id="cMsg" role="status"></div><p class="c2" id="ver" style="margin-top:10px"></p></section>
   <section class="card"><h2>Respaldo manual</h2><p class="c2">Opcional. Sirve para pasar datos de otra versión de la app: copia el respaldo allá y pégalo aquí.</p>
    <div class="btns"><button class="btn alt" id="bak" type="button">Copiar respaldo</button></div>
    <label style="margin-top:10px">Restaurar o combinar respaldo<textarea id="impTxt" placeholder="Pega aquí un respaldo"></textarea></label>
@@ -362,7 +362,12 @@ $("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerra
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
 $("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
 try{navigator.storage?.persist?.()}catch{}
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
+$("ver").textContent="Versión 8 · "+location.host;
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
+ let rl=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl)return;rl=true;const busy=$("fMonto").value||$("fConcepto").value||$("cEmail").value||$("impTxt").value;if(!busy)location.reload()});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
+}
 render();
 }
 </script>
