@@ -47,6 +47,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .seg button.on[data-t=ingreso]{background:var(--in);color:#fff}
 .btn{min-height:46px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:600 16px -apple-system,system-ui;cursor:pointer;padding:0 16px}
 .btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+.foto{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:var(--ink);font-weight:600}
 .btns{display:flex;gap:8px;flex-wrap:wrap}.btns .btn{flex:1}
 .msg{font-size:14px;min-height:1.2em;color:var(--mut)}
 .bars{display:grid;gap:10px}
@@ -92,7 +93,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="4">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="5">Guardado en este iPhone · funciona sin internet</div>
  </div>
 </header>
 
@@ -101,6 +102,8 @@ li.m:hover{background:var(--bg)}
  <section class="card" aria-labelledby="fT">
   <h2 id="fT">Nuevo movimiento</h2>
   <form id="f">
+   <label class="btn alt foto" for="fFoto">Tomar foto de ticket<input id="fFoto" type="file" accept="image/*" capture="environment" hidden></label>
+   <div class="msg" id="fotoMsg" role="status"></div>
    <div class="seg" role="group" aria-label="Tipo"><button type="button" data-t="egreso" class="on">Egreso</button><button type="button" data-t="ingreso">Ingreso</button></div>
    <div class="row2">
     <label>Monto (MXN)<input id="fMonto" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required></label>
@@ -232,6 +235,48 @@ $("copy").addEventListener("click",async()=>{
  try{await navigator.clipboard.writeText(csv);$("copy").textContent="Copiado. Pégalo en Excel o Sheets"}catch{$("copy").textContent="No se pudo copiar"}
  setTimeout(()=>$("copy").textContent="Copiar mes como tabla (CSV)",2500);
 });
+// ---- lector de tickets (gratis, en el teléfono)
+const OCR=new URL("ocr/",location.href).href;
+let tess=null;
+function loadTess(){return tess||(tess=new Promise((ok,no)=>{if(window.Tesseract)return ok();const sc=document.createElement("script");sc.src=OCR+"tesseract.min.js";sc.onload=ok;sc.onerror=()=>{tess=null;no(new Error("no se pudo cargar el lector"))};document.head.appendChild(sc)}))}
+function prepImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext("2d");x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),a=d.data;for(let j=0;j<a.length;j+=4){let g=.299*a[j]+.587*a[j+1]+.114*a[j+2];g=Math.max(0,Math.min(255,(g-128)*1.5+140));a[j]=a[j+1]=a[j+2]=g}x.putImageData(d,0,0);URL.revokeObjectURL(u);ok(c)};im.onerror=()=>no(new Error("no se pudo abrir la foto"));im.src=u})}
+const num=t=>{const m=t.replace(/\s/g,"").match(/\d{1,3}(?:[,.]\d{3})*(?:[.,]\d{2})|\d+[.,]\d{2}/g);return m?m.map(v=>{let z=v;if(/[.,]\d{2}$/.test(z)){const dec=z.slice(-2);z=z.slice(0,-3).replace(/[.,]/g,"")+"."+dec}else z=z.replace(/[.,]/g,"");return parseFloat(z)}).filter(n=>n>0&&n<1e6):[]};
+const MES={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,set:9,oct:10,nov:11,dic:12};
+function parseTicket(txt){
+ const L=txt.split(/\n/).map(l=>l.trim()).filter(Boolean);let total=null;
+ for(const l of L){if(/total/i.test(l)&&!/sub\s*-?\s*total/i.test(l)&&!/art[ií]culos|piezas|items/i.test(l)){const n=num(l);if(n.length)total=Math.max(total||0,...n)}}
+ if(total==null){for(const l of L){if(/importe|a\s*pagar|efectivo|tarjeta|monto/i.test(l)){const n=num(l);if(n.length){total=Math.max(...n);break}}}}
+ if(total==null){const all=L.flatMap(num);if(all.length)total=Math.max(...all)}
+ let fecha=null;const yr=new Date().getFullYear();
+ for(const l of L){
+  let m=l.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})\b/);
+  if(m){let d=+m[1],mo=+m[2],y=+m[3];if(y<100)y+=2000;if(mo>12&&d<=12){const t=d;d=mo;mo=t}if(mo>=1&&mo<=12&&d>=1&&d<=31&&y>2000&&y<=yr+1){fecha=y+"-"+pad(mo)+"-"+pad(d);break}}
+  m=l.toLowerCase().match(/\b(\d{1,2})[\s\/\-.]*(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*[\s\/\-.]*(\d{2,4})\b/);
+  if(m){let y=+m[3];if(y<100)y+=2000;fecha=y+"-"+pad(MES[m[2]])+"-"+pad(m[1]);break}
+ }
+ const tienda=L.find(l=>/[a-záéíóúñ]{3,}/i.test(l)&&!/rfc|ticket|factura|fecha|hora|tel|www|calle|av\.|col\.|c\.p/i.test(l))||"";
+ return{total,fecha,tienda:tienda.replace(/[^\wáéíóúñÁÉÍÓÚÑ&.\- ]/g,"").replace(/\s+/g," ").trim().slice(0,40)};
+}
+$("fFoto").addEventListener("change",async e=>{
+ const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;const m=$("fotoMsg");
+ try{
+  m.textContent="Preparando el lector…";await loadTess();
+  const img=await prepImg(f);m.textContent="Leyendo el ticket… 0%";
+  const w=await Tesseract.createWorker("spa",1,{workerPath:OCR+"worker.min.js",corePath:OCR,langPath:OCR,gzip:true,logger:x=>{if(x.status==="recognizing text")m.textContent="Leyendo el ticket… "+Math.round(x.progress*100)+"%"}});
+  const res=await w.recognize(img);await w.terminate();
+  const r=parseTicket(res.data.text||"");
+  if(!st.edit)setTipo("egreso");
+  if(r.total)$("fMonto").value=r.total.toFixed(2);
+  if(r.fecha)$("fFecha").value=r.fecha;
+  if(r.tienda&&!$("fConcepto").value)$("fConcepto").value=r.tienda;
+  if(!$("fRef").value)$("fRef").value="Ticket (foto)";
+  const falt=[!r.total&&"monto",!r.fecha&&"fecha",!r.tienda&&"concepto"].filter(Boolean);
+  m.textContent=(r.total?"Leí $"+r.total.toFixed(2):"No encontré el total")+(r.fecha?" del "+r.fecha.slice(8)+"/"+r.fecha.slice(5,7):"")+". "+(falt.length?"Completa: "+falt.join(", ")+". ":"")+"Revisa la categoría y toca Guardar.";
+ }catch(err){m.textContent="No pude leer la foto ("+((err&&err.message)||err)+"). Si es la primera vez y no tienes señal, abre la app una vez con internet para descargar el lector."}
+});
+// descarga el lector en segundo plano para poder usarlo sin señal
+addEventListener("load",()=>setTimeout(()=>{if(!navigator.onLine)return;["tesseract.min.js","worker.min.js","tesseract-core-simd-lstm.wasm.js","tesseract-core-lstm.wasm.js","spa.traineddata.gz"].forEach(n=>fetch(OCR+n).catch(()=>{}))},4000));
+
 addEventListener("claude:export",e=>e.detail.setRows("#list",st.rows.filter(r=>r.fecha?.startsWith(st.mes)).map(r=>({Fecha:r.fecha,Tipo:r.tipo,Monto:r.monto,Concepto:r.concepto,Categoría:r.categoria,"Forma de pago":r.pago,MSI:r.msi==null?"":(r.msi||"por confirmar"),Nota:r.nota||""}))));
 
 const KEY="misgastos.movs.v1",LP="misgastos.lastpull",SB_URL="https://dgdpaqpqcaznmqhyvqos.supabase.co",SB_KEY="sb_publishable_4wG9Y79LCE6JBZ1uqoWXHA_baYV-ObA";
