@@ -38,7 +38,7 @@ main{padding:20px 0 40px;display:grid;grid-template-columns:minmax(0,380px) minm
 form{display:grid;gap:12px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
 input,select,textarea{font:16px -apple-system,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
-input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;text-align:left}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;-webkit-min-logical-width:0;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}label:has(#fFecha){overflow:hidden}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 .login{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 14px;border-radius:12px;background:#ff7a1a;color:#1a0d00;font-weight:600}
 .login a{color:#1a0d00;background:#fff;border-radius:9px;padding:8px 14px;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
@@ -98,7 +98,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="9">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="10">Guardado en este iPhone · funciona sin internet</div>
   <div class="login" id="loginBar" hidden><span>No has iniciado sesión: aquí no se ven tus movimientos de la nube.</span><a href="#nube" id="loginGo">Entrar</a></div>
  </div>
 </header>
@@ -108,7 +108,7 @@ li.m:hover{background:var(--bg)}
  <section class="card" aria-labelledby="fT">
   <h2 id="fT">Nuevo movimiento</h2>
   <form id="f">
-   <label class="btn alt foto" for="fFoto">Tomar foto de ticket<input id="fFoto" type="file" accept="image/*" capture="environment" hidden></label>
+   <label class="btn alt foto" for="fFoto"><span id="fFotoT">Tomar foto de ticket</span><input id="fFoto" type="file" accept="image/*" capture="environment" hidden></label>
    <div class="msg" id="fotoMsg" role="status"></div>
    <button class="btn alt" id="fVer" type="button" hidden>Ver foto del ticket</button>
    <div class="seg" role="group" aria-label="Tipo"><button type="button" data-t="egreso" class="on">Egreso</button><button type="button" data-t="ingreso">Ingreso</button></div>
@@ -209,8 +209,8 @@ let render=function(){
  $("msi").innerHTML=msi.length?msi.map(r=>{if(!(r.msi>0))return`<li><span>${esc(r.concepto)} · ${fmt(r.monto)}</span><b>Plazo por confirmar</b></li>`;const k=monthsBetween(r.fecha.slice(0,7),hoy.slice(0,7));const pag=Math.min(r.msi,Math.max(0,k+1));return`<li><span>${esc(r.concepto)} · ${fmt(r.monto/r.msi)} al mes</span><b>${pag} de ${esc(r.msi)} · resta ${fmt(r.monto/r.msi*(r.msi-pag))}</b></li>`}).join(""):`<li><span class="c2">No tienes compras a meses registradas.</span></li>`;
 }
 
-function resetForm(){st.edit=null;st.foto=null;$("fVer").hidden=true;$("fotoMsg").textContent="";$("f").reset();$("fFecha").value=hoy;setTipo("egreso");$("fT").textContent="Nuevo movimiento";$("fSave").textContent="Guardar";$("fCancel").hidden=$("fDel").hidden=true;$("fDel").textContent="Eliminar"}
-function loadForm(r){st.edit=r.id;st.foto=null;$("fotoMsg").textContent="";$("fVer").hidden=!r.foto;setTipo(r.tipo,r.categoria);$("fMonto").value=r.monto;$("fFecha").value=r.fecha;$("fConcepto").value=r.concepto;
+function resetForm(){st.edit=null;$("fFotoT").textContent="Tomar foto de ticket";st.foto=null;$("fVer").hidden=true;$("fotoMsg").textContent="";$("f").reset();$("fFecha").value=hoy;setTipo("egreso");$("fT").textContent="Nuevo movimiento";$("fSave").textContent="Guardar";$("fCancel").hidden=$("fDel").hidden=true;$("fDel").textContent="Eliminar"}
+function loadForm(r){st.edit=r.id;$("fFotoT").textContent=r.foto?"Cambiar foto del ticket":"Agregar foto del ticket";st.foto=null;$("fotoMsg").textContent="";$("fVer").hidden=!r.foto;setTipo(r.tipo,r.categoria);$("fMonto").value=r.monto;$("fFecha").value=r.fecha;$("fConcepto").value=r.concepto;
  if(!PAGOS.includes(r.pago)&&r.pago)$("fPago").insertAdjacentHTML("beforeend",`<option>${esc(r.pago)}</option>`);$("fPago").value=r.pago||"Débito";
  $("fMsi").value=r.msi==null||r.msi===""?"":String(r.msi);$("fRef").value=r.ref||"";$("fNota").value=r.nota||"";
  $("fT").textContent="Editar movimiento";$("fSave").textContent="Guardar cambios";$("fCancel").hidden=$("fDel").hidden=false;$("fDel").textContent="Eliminar";$("fMsg").textContent="";$("f").scrollIntoView({behavior:"smooth",block:"start"})}
@@ -268,8 +268,10 @@ function parseTicket(txt){
 $("fFoto").addEventListener("change",async e=>{
  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;const m=$("fotoMsg");
  try{
-  m.textContent="Preparando el lector…";await loadTess();
+  m.textContent="Guardando la foto…";
   try{st.foto=await fotoJpg(f);$("fVer").hidden=false}catch(_){}
+  if(st.edit){const prev=all.find(x=>x.id===st.edit);if(!st.foto)throw new Error("no se pudo procesar la imagen");if(prev){const {sucio,...d}=prev;await st.db.collection("movs").doc(st.edit).set(d);$("fFotoT").textContent="Cambiar foto del ticket";m.textContent="Foto guardada con este movimiento. Tócala en Ver foto del ticket.";return}}
+  m.textContent="Preparando el lector…";await loadTess();
   const img=await prepImg(f);m.textContent="Leyendo el ticket… 0%";
   const w=await Tesseract.createWorker("spa",1,{workerPath:OCR+"worker.min.js",workerBlobURL:false,corePath:OCR,langPath:OCR,gzip:true,logger:x=>{if(x.status==="recognizing text")m.textContent="Leyendo el ticket… "+Math.round(x.progress*100)+"%"}});
   const res=await w.recognize(img);await w.terminate();
@@ -389,7 +391,7 @@ $("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerra
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
 $("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
 try{navigator.storage?.persist?.()}catch{}
-$("ver").textContent="Versión 9 · "+location.host;
+$("ver").textContent="Versión 10 · "+location.host;
 if("serviceWorker" in navigator){
  navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
  let rl=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl)return;rl=true;const busy=$("fMonto").value||$("fConcepto").value||$("cEmail").value||$("impTxt").value;if(!busy)location.reload()});
