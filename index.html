@@ -38,6 +38,10 @@ main{padding:20px 0 40px;display:grid;grid-template-columns:minmax(0,380px) minm
 form{display:grid;gap:12px}
 label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:500}
 input,select,textarea{font:16px -apple-system,system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.login{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:10px 14px;border-radius:12px;background:#ff7a1a;color:#1a0d00;font-weight:600}
+.login a{color:#1a0d00;background:#fff;border-radius:9px;padding:8px 14px;text-decoration:none;min-height:40px;display:inline-flex;align-items:center}
 textarea{min-height:60px;resize:vertical}
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid var(--sky);outline-offset:1px}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -93,7 +97,8 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="6">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="7">Guardado en este iPhone · funciona sin internet</div>
+  <div class="login" id="loginBar" hidden><span>No has iniciado sesión: aquí no se ven tus movimientos de la nube.</span><a href="#nube" id="loginGo">Entrar</a></div>
  </div>
 </header>
 
@@ -133,7 +138,7 @@ li.m:hover{background:var(--bg)}
    <div class="btns" style="margin-top:12px"><button class="btn alt" id="copy" type="button">Copiar mes como tabla (CSV)</button></div>
   </section>
   <section class="card"><h2>Compras a meses sin intereses</h2><ul class="msi" id="msi"></ul></section>
-  <section class="card"><h2>Respaldo en la nube</h2>
+  <section class="card" id="nube"><h2>Respaldo en la nube</h2>
    <div id="cOut"><p class="c2">Crea tu cuenta una sola vez para respaldar y sincronizar tus movimientos automáticamente. Solo tú puedes verlos. Sin internet sigues capturando y se suben cuando haya señal.</p>
     <label>Correo<input id="cEmail" type="email" autocomplete="username" inputmode="email" placeholder="tu@correo.com"></label>
     <label style="margin-top:10px">Contraseña (mínimo 8 caracteres)<input id="cPass" type="password" autocomplete="current-password"></label>
@@ -297,13 +302,13 @@ st.db={collection:()=>({doc:id=>{const k=id||uid();return{
  set:async d=>{put(norm({...d,id:k,actualizado:new Date().toISOString(),sucio:true,borrado:false}));if(!save())throw new Error("sin espacio");render();pronto()},
  delete:async()=>{const r=all.find(x=>x.id===k);if(r){put({...r,borrado:true,actualizado:new Date().toISOString(),sucio:true});save();render();pronto()}}}}})};
 // ---- nube
-let sb=null,ses=null,syncing=false,lastOk=null,cloudMsg="";
+let sb=null,ses=null,syncing=false,lastOk=null,cloudMsg="",authReady=false;
 try{sb=window.supabase?.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}})}catch(e){sb=null}
 const pend=()=>all.filter(r=>r.sucio).length;
 function upd(){
  const p=pend();
  $("status").textContent=`${st.rows.length} movimientos · `+(ses?(p?`${p} por subir a la nube`:"respaldados en la nube"):"guardados solo en este teléfono")+" · funciona sin internet";
- $("cOut").hidden=!!ses;$("cIn").hidden=!ses;
+ $("cOut").hidden=!!ses;$("cIn").hidden=!ses;$("loginBar").hidden=!!ses||!sb||!authReady;
  if(ses){$("cWho").textContent=ses.user.email||"";$("cLast").textContent=lastOk?("Última sincronización: "+lastOk.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})):(navigator.onLine?"Sincronizando…":"Sin internet: se subirá cuando haya señal")}
  $("cMsg").textContent=cloudMsg;
 }
@@ -330,7 +335,7 @@ async function sync(){
 }
 let tmr=null;const pronto=()=>{clearTimeout(tmr);tmr=setTimeout(sync,1500)};
 if(sb){
- sb.auth.getSession().then(({data})=>{ses=data.session;render();sync()});
+ sb.auth.getSession().then(({data})=>{ses=data.session;authReady=true;render();sync()}).catch(()=>{authReady=true;render()});
  sb.auth.onAuthStateChange((ev,s)=>{const was=ses?.user.id;ses=s;if(s&&s.user.id!==was){all.forEach(r=>r.sucio=true);sync()}render()});
 }else cloudMsg="La nube no está disponible en este momento; tus datos siguen guardados en el teléfono.";
 addEventListener("online",sync);
@@ -352,6 +357,7 @@ async function auth(nuevo){
 $("cGo").addEventListener("click",()=>auth(false));
 $("cNew").addEventListener("click",()=>auth(true));
 $("cNow").addEventListener("click",sync);
+$("loginGo").addEventListener("click",e=>{e.preventDefault();$("nube").scrollIntoView({behavior:"smooth"});setTimeout(()=>$("cEmail").focus(),400)});
 $("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerrar sesión"){$("cExit").textContent="¿Seguro? Toca otra vez";return}$("cExit").textContent="Cerrar sesión";await sb.auth.signOut();ses=null;render()});
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
 $("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
