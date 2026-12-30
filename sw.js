@@ -1,5 +1,5 @@
 // v4: primero el teléfono (caché), luego la red en segundo plano
-const C="misgastos-v8",F=["./","index.html","manifest.json","icon-180.png","icon-512.png","supabase.js","ocr/tesseract.min.js","ocr/worker.min.js","ocr/tesseract-core-simd-lstm.wasm.js","ocr/tesseract-core-lstm.wasm.js","ocr/spa.traineddata.gz"];
+const C="misgastos-v9",F=["./","index.html","manifest.json","icon-180.png","icon-512.png","supabase.js","ocr/tesseract.min.js","ocr/worker.min.js","ocr/tesseract-core-simd-lstm.wasm.js","ocr/tesseract-core-lstm.wasm.js","ocr/spa.traineddata.gz"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>fetch(u,{cache:"reload"}).then(r=>r.ok&&c.put(u,r)).catch(()=>{})))));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x.startsWith("misgastos")).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 const fix=async r=>r&&r.redirected?new Response(await r.blob(),{status:200,headers:r.headers}):r;

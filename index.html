@@ -52,6 +52,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid v
 .btn{min-height:46px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);font:600 16px -apple-system,system-ui;cursor:pointer;padding:0 16px}
 .btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
 .foto{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;color:var(--ink);font-weight:600}
+#visor{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.92);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}#visor[hidden]{display:none}.vbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;color:#fff}.vimg{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center}.vimg img{max-width:100%;height:auto;background:#fff}
 .btns{display:flex;gap:8px;flex-wrap:wrap}.btns .btn{flex:1}
 .msg{font-size:14px;min-height:1.2em;color:var(--mut)}
 .bars{display:grid;gap:10px}
@@ -97,7 +98,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="8">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="9">Guardado en este iPhone · funciona sin internet</div>
   <div class="login" id="loginBar" hidden><span>No has iniciado sesión: aquí no se ven tus movimientos de la nube.</span><a href="#nube" id="loginGo">Entrar</a></div>
  </div>
 </header>
@@ -109,6 +110,7 @@ li.m:hover{background:var(--bg)}
   <form id="f">
    <label class="btn alt foto" for="fFoto">Tomar foto de ticket<input id="fFoto" type="file" accept="image/*" capture="environment" hidden></label>
    <div class="msg" id="fotoMsg" role="status"></div>
+   <button class="btn alt" id="fVer" type="button" hidden>Ver foto del ticket</button>
    <div class="seg" role="group" aria-label="Tipo"><button type="button" data-t="egreso" class="on">Egreso</button><button type="button" data-t="ingreso">Ingreso</button></div>
    <div class="row2">
     <label>Monto (MXN)<input id="fMonto" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required></label>
@@ -154,6 +156,7 @@ li.m:hover{background:var(--bg)}
  </div>
 </main>
 </div>
+<div id="visor" hidden><div class="vbar"><span id="vTxt">Foto del ticket</span><button class="btn" id="vCerrar" type="button">Cerrar</button></div><div class="vimg"><img id="vImg" alt="Foto del ticket"></div></div>
 
 <script src="supabase.js"></script>
 <script>
@@ -200,14 +203,14 @@ let render=function(){
  // lista
  const q=st.q.toLowerCase();
  const vis=rows.filter(r=>!q||(r.concepto+" "+r.categoria+" "+(r.nota||"")).toLowerCase().includes(q)).sort((a,b)=>b.fecha.localeCompare(a.fecha)||(b.creado||"").localeCompare(a.creado||""));
- $("list").innerHTML=vis.length?vis.map(r=>`<li class="m" data-id="${esc(r.id)}" tabindex="0"><div><div class="c1">${esc(r.concepto)}${r.msi!=null&&r.msi!==""?`<span class="tag">MSI ${r.msi>0?esc(r.msi):"por confirmar"}</span>`:""}</div><div class="c2">${esc(r.fecha.slice(8))}/${esc(r.fecha.slice(5,7))} · ${esc(r.categoria)} · ${esc(r.pago)}${r.origen==="gmail"?" · desde Gmail":""}</div></div><div class="amt ${r.tipo==="ingreso"?"ingreso":"egreso"}">${r.tipo==="ingreso"?"+":"-"}${fmt(r.monto)}</div></li>`).join(""):`<li class="empty">${true?"No hay movimientos en este mes. Captura el primero a la izquierda.":"Cargando…"}</li>`;
+ $("list").innerHTML=vis.length?vis.map(r=>`<li class="m" data-id="${esc(r.id)}" tabindex="0"><div><div class="c1">${esc(r.concepto)}${r.msi!=null&&r.msi!==""?`<span class="tag">MSI ${r.msi>0?esc(r.msi):"por confirmar"}</span>`:""}</div><div class="c2">${esc(r.fecha.slice(8))}/${esc(r.fecha.slice(5,7))} · ${esc(r.categoria)} · ${esc(r.pago)}${r.origen==="gmail"?" · desde Gmail":""}${r.foto?" · con foto":""}</div></div><div class="amt ${r.tipo==="ingreso"?"ingreso":"egreso"}">${r.tipo==="ingreso"?"+":"-"}${fmt(r.monto)}</div></li>`).join(""):`<li class="empty">${true?"No hay movimientos en este mes. Captura el primero a la izquierda.":"Cargando…"}</li>`;
  // msi
  const msi=st.rows.filter(r=>r.tipo==="egreso"&&r.msi!=null&&r.msi!=="").sort((a,b)=>b.fecha.localeCompare(a.fecha));
  $("msi").innerHTML=msi.length?msi.map(r=>{if(!(r.msi>0))return`<li><span>${esc(r.concepto)} · ${fmt(r.monto)}</span><b>Plazo por confirmar</b></li>`;const k=monthsBetween(r.fecha.slice(0,7),hoy.slice(0,7));const pag=Math.min(r.msi,Math.max(0,k+1));return`<li><span>${esc(r.concepto)} · ${fmt(r.monto/r.msi)} al mes</span><b>${pag} de ${esc(r.msi)} · resta ${fmt(r.monto/r.msi*(r.msi-pag))}</b></li>`}).join(""):`<li><span class="c2">No tienes compras a meses registradas.</span></li>`;
 }
 
-function resetForm(){st.edit=null;$("f").reset();$("fFecha").value=hoy;setTipo("egreso");$("fT").textContent="Nuevo movimiento";$("fSave").textContent="Guardar";$("fCancel").hidden=$("fDel").hidden=true;$("fDel").textContent="Eliminar"}
-function loadForm(r){st.edit=r.id;setTipo(r.tipo,r.categoria);$("fMonto").value=r.monto;$("fFecha").value=r.fecha;$("fConcepto").value=r.concepto;
+function resetForm(){st.edit=null;st.foto=null;$("fVer").hidden=true;$("fotoMsg").textContent="";$("f").reset();$("fFecha").value=hoy;setTipo("egreso");$("fT").textContent="Nuevo movimiento";$("fSave").textContent="Guardar";$("fCancel").hidden=$("fDel").hidden=true;$("fDel").textContent="Eliminar"}
+function loadForm(r){st.edit=r.id;st.foto=null;$("fotoMsg").textContent="";$("fVer").hidden=!r.foto;setTipo(r.tipo,r.categoria);$("fMonto").value=r.monto;$("fFecha").value=r.fecha;$("fConcepto").value=r.concepto;
  if(!PAGOS.includes(r.pago)&&r.pago)$("fPago").insertAdjacentHTML("beforeend",`<option>${esc(r.pago)}</option>`);$("fPago").value=r.pago||"Débito";
  $("fMsi").value=r.msi==null||r.msi===""?"":String(r.msi);$("fRef").value=r.ref||"";$("fNota").value=r.nota||"";
  $("fT").textContent="Editar movimiento";$("fSave").textContent="Guardar cambios";$("fCancel").hidden=$("fDel").hidden=false;$("fDel").textContent="Eliminar";$("fMsg").textContent="";$("f").scrollIntoView({behavior:"smooth",block:"start"})}
@@ -266,6 +269,7 @@ $("fFoto").addEventListener("change",async e=>{
  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;const m=$("fotoMsg");
  try{
   m.textContent="Preparando el lector…";await loadTess();
+  try{st.foto=await fotoJpg(f);$("fVer").hidden=false}catch(_){}
   const img=await prepImg(f);m.textContent="Leyendo el ticket… 0%";
   const w=await Tesseract.createWorker("spa",1,{workerPath:OCR+"worker.min.js",workerBlobURL:false,corePath:OCR,langPath:OCR,gzip:true,logger:x=>{if(x.status==="recognizing text")m.textContent="Leyendo el ticket… "+Math.round(x.progress*100)+"%"}});
   const res=await w.recognize(img);await w.terminate();
@@ -276,8 +280,8 @@ $("fFoto").addEventListener("change",async e=>{
   if(r.tienda&&!$("fConcepto").value)$("fConcepto").value=r.tienda;
   if(!$("fRef").value)$("fRef").value="Ticket (foto)";
   const falt=[!r.total&&"monto",!r.fecha&&"fecha",!r.tienda&&"concepto"].filter(Boolean);
-  m.textContent=(r.total?"Leí $"+r.total.toFixed(2):"No encontré el total")+(r.fecha?" del "+r.fecha.slice(8)+"/"+r.fecha.slice(5,7):"")+". "+(falt.length?"Completa: "+falt.join(", ")+". ":"")+"Revisa la categoría y toca Guardar.";
- }catch(err){m.textContent="No pude leer la foto ("+((err&&err.message)||err)+"). Si es la primera vez y no tienes señal, abre la app una vez con internet para descargar el lector."}
+  m.textContent=(r.total?"Leí $"+r.total.toFixed(2):"No encontré el total")+(r.fecha?" del "+r.fecha.slice(8)+"/"+r.fecha.slice(5,7):"")+". "+(falt.length?"Completa: "+falt.join(", ")+". ":"")+"Revisa la categoría y toca Guardar. La foto se guarda con el movimiento.";
+ }catch(err){m.textContent=(st.foto?"La foto se guardará con el movimiento, pero no pude leer los datos (":"No pude leer la foto (")+((err&&err.message)||err)+"). Si es la primera vez y no tienes señal, abre la app una vez con internet para descargar el lector."}
 });
 // descarga el lector en segundo plano para poder usarlo sin señal
 addEventListener("load",()=>setTimeout(()=>{if(!navigator.onLine)return;["tesseract.min.js","worker.min.js","tesseract-core-simd-lstm.wasm.js","tesseract-core-lstm.wasm.js","spa.traineddata.gz"].forEach(n=>fetch(OCR+n).catch(()=>{}))},4000));
@@ -288,7 +292,7 @@ const KEY="misgastos.movs.v1",LP="misgastos.lastpull",SB_URL="https://dgdpaqpqca
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch{return null}};
 let all=(load()||[]);
 // copia de seguridad en IndexedDB (por si iOS limpia localStorage)
-const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open("misgastos",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+const idb=()=>new Promise((ok,no)=>{try{const r=indexedDB.open("misgastos",2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("kv"))d.createObjectStore("kv");if(!d.objectStoreNames.contains("fotos"))d.createObjectStore("fotos")};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
 const idbPut=v=>idb().then(d=>new Promise(ok=>{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,"movs");t.oncomplete=ok;t.onerror=ok})).catch(()=>{});
 const idbGet=()=>idb().then(d=>new Promise(ok=>{const r=d.transaction("kv").objectStore("kv").get("movs");r.onsuccess=()=>ok(r.result||null);r.onerror=()=>ok(null)})).catch(()=>null);
 const norm=x=>({...x,monto:Number(x.monto)||0,fecha:String(x.fecha||""),concepto:String(x.concepto||""),categoria:String(x.categoria||"Sin categoría"),pago:String(x.pago||"")});
@@ -298,8 +302,31 @@ const save=()=>{vis();const j=JSON.stringify(all);idbPut(j);try{localStorage.set
 idbGet().then(j=>{let b;try{b=JSON.parse(j||"[]")}catch{b=[]}let n=0;b.forEach(x=>{const r=norm(x),l=all.find(y=>y.id===r.id);if(!l||(r.actualizado||"")>(l.actualizado||"")){put(r);n++}});if(n||!b.length)save();if(n)render()});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const put=r=>{const i=all.findIndex(x=>x.id===r.id);if(i<0)all.push(r);else all[i]=r};
+
+// ---- fotos de tickets (comprobante)
+const fotoPut=(id,v)=>idb().then(d=>new Promise(ok=>{const t=d.transaction("fotos","readwrite");t.objectStore("fotos").put(v,id);t.oncomplete=()=>ok(true);t.onerror=()=>ok(false)})).catch(()=>false);
+const fotoGet=id=>idb().then(d=>new Promise(ok=>{const q=d.transaction("fotos").objectStore("fotos").get(id);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})).catch(()=>null);
+const fotoPend=()=>idb().then(d=>new Promise(ok=>{const out=[];const q=d.transaction("fotos").objectStore("fotos").openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return ok(out);if(c.value&&!c.value.subida)out.push([c.key,c.value]);c.continue()};q.onerror=()=>ok(out)})).catch(()=>[]);
+function fotoJpg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error("sin imagen")),"image/jpeg",.72)};im.onerror=()=>no(new Error("foto"));im.src=u})}
+const fotoRuta=id=>ses?ses.user.id+"/"+id+".jpg":null;
+async function subirFotos(){
+ if(!sb||!ses)return;const p=await fotoPend();
+ for(const[id,v]of p){const{error}=await sb.storage.from("tickets").upload(fotoRuta(id),v.blob,{contentType:"image/jpeg",upsert:true});if(error)throw error;await fotoPut(id,{blob:v.blob,subida:true})}
+}
+let vUrl=null;
+async function verFoto(id){
+ const v=$("visor");$("vTxt").textContent="Cargando foto…";$("vImg").removeAttribute("src");v.hidden=false;
+ let blob=st.foto&&(!id||id===st.edit)&&!st.fotoGuardada?st.foto:null;
+ if(!blob&&id){const loc=await fotoGet(id);if(loc)blob=loc.blob}
+ if(!blob&&id&&sb&&ses&&navigator.onLine){const{data,error}=await sb.storage.from("tickets").download(fotoRuta(id));if(!error&&data){blob=data;fotoPut(id,{blob:data,subida:true})}}
+ if(!blob){$("vTxt").textContent="La foto no está en este teléfono. Ábrela con señal para bajarla de tu nube.";return}
+ if(vUrl)URL.revokeObjectURL(vUrl);vUrl=URL.createObjectURL(blob);$("vImg").src=vUrl;$("vTxt").textContent="Foto del ticket";
+}
+$("fVer").addEventListener("click",()=>verFoto(st.edit));
+$("vCerrar").addEventListener("click",()=>{$("visor").hidden=true});
+addEventListener("keydown",e=>{if(e.key==="Escape")$("visor").hidden=true});
 st.db={collection:()=>({doc:id=>{const k=id||uid();return{
- set:async d=>{put(norm({...d,id:k,actualizado:new Date().toISOString(),sucio:true,borrado:false}));if(!save())throw new Error("sin espacio");render();pronto()},
+ set:async d=>{const prev=all.find(x=>x.id===k);if(prev&&prev.foto&&!d.foto)d={...d,foto:prev.foto};if(st.foto){await fotoPut(k,{blob:st.foto,subida:false});d={...d,foto:1};st.foto=null}put(norm({...d,id:k,actualizado:new Date().toISOString(),sucio:true,borrado:false}));if(!save())throw new Error("sin espacio");render();pronto()},
  delete:async()=>{const r=all.find(x=>x.id===k);if(r){put({...r,borrado:true,actualizado:new Date().toISOString(),sucio:true});save();render();pronto()}}}}})};
 // ---- nube
 let sb=null,ses=null,syncing=false,lastOk=null,cloudMsg="",authReady=false;
@@ -329,7 +356,7 @@ async function sync(){
     if(!loc||(!loc.sucio&&(rem.actualizado||"")>=(loc.actualizado||""))||(loc.sucio&&(rem.actualizado||"")>(loc.actualizado||"")))put(rem)});
    if(data.length)lp=data[data.length-1].servidor;more=data.length===500;
   }
-  localStorage.setItem(lpk,lp);save();lastOk=new Date();cloudMsg="";
+  localStorage.setItem(lpk,lp);save();await subirFotos();lastOk=new Date();cloudMsg="";
  }catch(e){cloudMsg="No se pudo sincronizar: "+(e.message||e)}
  finally{syncing=false;render()}
 }
@@ -362,7 +389,7 @@ $("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerra
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
 $("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
 try{navigator.storage?.persist?.()}catch{}
-$("ver").textContent="Versión 8 · "+location.host;
+$("ver").textContent="Versión 9 · "+location.host;
 if("serviceWorker" in navigator){
  navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
  let rl=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl)return;rl=true;const busy=$("fMonto").value||$("fConcepto").value||$("cEmail").value||$("impTxt").value;if(!busy)location.reload()});
