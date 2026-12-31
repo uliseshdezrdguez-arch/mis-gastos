@@ -98,7 +98,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="12">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="13">Guardado en este iPhone · funciona sin internet</div>
   <div class="login" id="loginBar" hidden><span>No has iniciado sesión: aquí no se ven tus movimientos de la nube.</span><a href="#nube" id="loginGo">Entrar</a></div>
  </div>
 </header>
@@ -345,18 +345,20 @@ const _r=render;render=()=>{_r();upd()};
 async function sync(){
  if(!sb||!ses||syncing||!navigator.onLine)return;syncing=true;
  try{
-  const dirty=all.filter(r=>r.sucio);
-  if(dirty.length){
-   const rows=dirty.map(r=>{const{sucio,...d}=r;return{user_id:ses.user.id,id:r.id,data:d,actualizado:r.actualizado||new Date().toISOString(),borrado:!!r.borrado}});
-   const{error}=await sb.from("movs").upsert(rows,{onConflict:"user_id,id"});if(error)throw error;
-   dirty.forEach(r=>{const x=all.find(y=>y.id===r.id);if(x&&x.actualizado===r.actualizado)delete x.sucio});
-  }
   const lpk=LP+"."+ses.user.id;if(!all.length)localStorage.removeItem(lpk);let lp=localStorage.getItem(lpk)||"1970-01-01T00:00:00Z",more=true;
   while(more){
    const{data,error}=await sb.from("movs").select("id,data,actualizado,borrado,servidor").gt("servidor",lp).order("servidor").limit(500);if(error)throw error;
    data.forEach(d=>{const loc=all.find(x=>x.id===d.id);const rem=norm({...d.data,id:d.id,actualizado:d.actualizado,borrado:d.borrado});
     if(!loc||(!loc.sucio&&(rem.actualizado||"")>=(loc.actualizado||""))||(loc.sucio&&(rem.actualizado||"")>(loc.actualizado||"")))put(rem)});
    if(data.length)lp=data[data.length-1].servidor;more=data.length===500;
+  }
+  localStorage.setItem(lpk,lp);
+  // sube después de bajar: si la nube tenía algo más nuevo, ya ganó arriba
+  const dirty=all.filter(r=>r.sucio);
+  if(dirty.length){
+   const rows=dirty.map(r=>{const{sucio,...d}=r;return{user_id:ses.user.id,id:r.id,data:d,actualizado:r.actualizado||new Date().toISOString(),borrado:!!r.borrado}});
+   const{error}=await sb.from("movs").upsert(rows,{onConflict:"user_id,id"});if(error)throw error;
+   dirty.forEach(r=>{const x=all.find(y=>y.id===r.id);if(x&&x.actualizado===r.actualizado)delete x.sucio});
   }
   localStorage.setItem(lpk,lp);save();await subirFotos();lastOk=new Date();cloudMsg="";
  }catch(e){cloudMsg="No se pudo sincronizar: "+(e.message||e)}
@@ -365,7 +367,7 @@ async function sync(){
 let tmr=null;const pronto=()=>{clearTimeout(tmr);tmr=setTimeout(sync,1500)};
 if(sb){
  sb.auth.getSession().then(({data})=>{ses=data.session;authReady=true;render();sync()}).catch(()=>{authReady=true;render()});
- sb.auth.onAuthStateChange((ev,s)=>{const was=ses?.user.id;ses=s;if(s&&s.user.id!==was){all.forEach(r=>r.sucio=true);sync()}render()});
+ sb.auth.onAuthStateChange((ev,s)=>{const was=ses?.user.id;ses=s;if(s&&s.user.id!==was){const ck="misgastos.cuenta";if(localStorage.getItem(ck)!==s.user.id){all.forEach(r=>{if(!r.sucio)r.sucio=true});localStorage.setItem(ck,s.user.id);localStorage.removeItem(LP+"."+s.user.id)}sync()}render()});
 }else cloudMsg="La nube no está disponible en este momento; tus datos siguen guardados en el teléfono.";
 addEventListener("online",sync);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
@@ -391,7 +393,7 @@ $("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerra
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
 $("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
 try{navigator.storage?.persist?.()}catch{}
-$("ver").textContent="Versión 12 · "+location.host;
+$("ver").textContent="Versión 13 · "+location.host;
 if("serviceWorker" in navigator){
  navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
  let rl=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl)return;rl=true;const busy=$("fMonto").value||$("fConcepto").value||$("cEmail").value||$("impTxt").value;if(!busy)location.reload()});
