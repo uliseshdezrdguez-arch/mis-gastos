@@ -11,14 +11,14 @@ NEGOCIOS = {
  "chicleras": {
   "nombre": "Chicleras", "corto": "Chicleras",
   "colores": dict(BANDA="#f7a8c9", BANDATXT="#33071c", BANDAOSC="#5c1238", ACENTO="#d6447f", NEG="#8a0f0f"),
-  "cfg": {"iva": False, "nube": False, "tercero": "Dueño del local o proveedor",
+  "cfg": {"iva": False, "nube": True, "tercero": "Dueño del local o proveedor",
    "unidad": {"uno": "Máquina o ubicación", "corto": "máquina", "col": "Máquina", "ej": "Ej. M01 Farmacia Centro"},
    "cats": {"ingreso": ["Colecta de máquina", "Venta de máquina", "Venta de producto", "Renta de máquina", "Aportación propia", "Otros ingresos"],
             "egreso": ["Chicles y producto", "Juguetes y cápsulas", "Comisión al local", "Compra de máquinas", "Refacciones y reparación", "Gasolina y transporte", "Sueldos y apoyo", "Permisos e impuestos", "Comisiones bancarias", "Retiro personal", "Otros egresos"]}}},
  "em": {
   "nombre": "EM Consultoría y Capacitación", "corto": "EM Finanzas",
   "colores": dict(BANDA="#123a5e", BANDATXT="#f3f8fc", BANDAOSC="#0f2f4c", ACENTO="#2f8fbf", NEG="#ffc2a8"),
-  "cfg": {"iva": True, "nube": False, "tercero": "Cliente o proveedor",
+  "cfg": {"iva": True, "nube": True, "tercero": "Cliente o proveedor",
    "unidad": {"uno": "Curso o proyecto", "corto": "curso o proyecto", "col": "Curso o proyecto", "ej": "Ej. NOM-029 enero"},
    "cats": {"ingreso": ["Curso abierto", "Curso en empresa", "Consultoría", "Constancias DC-3", "Venta de material", "Anticipo de cliente", "Aportación propia", "Otros ingresos"],
             "egreso": ["Instructores y honorarios", "Renta de sala o sede", "Material y manuales", "Coffee break y alimentos", "Viáticos y transporte", "Publicidad y ventas", "Software y suscripciones", "Equipo y herramienta", "Certificaciones y registros", "Contador e impuestos", "Comisiones bancarias", "Retiro personal", "Otros egresos"]}}},

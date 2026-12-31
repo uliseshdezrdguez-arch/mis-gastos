@@ -1,4 +1,4 @@
--- Tabla para respaldar las apps de negocio. NO aplicada todavía (cfg nube=false en construir.py).
+-- Tabla para respaldar las apps de negocio.
 -- Es aparte de public.movs (app personal), que no se toca.
 create table public.movs_negocio(
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -13,6 +13,6 @@ create policy propios on public.movs_negocio for all to authenticated
 revoke all on public.movs_negocio from anon;
 grant select, insert, update on public.movs_negocio to authenticated;
 create function public.movs_negocio_servidor() returns trigger language plpgsql set search_path = '' as
-$$ begin new.servidor = now(); return new; end $$;
+$$ begin new.servidor = clock_timestamp(); return new; end $$;
 create trigger servidor before insert or update on public.movs_negocio
   for each row execute function public.movs_negocio_servidor();
