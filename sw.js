@@ -1,5 +1,5 @@
 // v12: instala rápido (solo lo básico; el lector se baja después). Abre desde la red si responde rápido (siempre la versión nueva); si no, desde el teléfono
-const C="misgastos-v13",F=["./","index.html","manifest.json","icon-180.png","icon-512.png","supabase.js"],OCR=["ocr/tesseract.min.js","ocr/worker.min.js","ocr/tesseract-core-simd-lstm.wasm.js","ocr/tesseract-core-lstm.wasm.js","ocr/spa.traineddata.gz"];
+const C="misgastos-v14",F=["./","index.html","manifest.json","icon-180.png","icon-512.png","supabase.js"],OCR=["ocr/tesseract.min.js","ocr/worker.min.js","ocr/tesseract-core-simd-lstm.wasm.js","ocr/tesseract-core-lstm.wasm.js","ocr/spa.traineddata.gz"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>fetch(u,{cache:"reload"}).then(r=>r.ok&&!r.redirected&&c.put(u,r)).catch(()=>{})))));self.skipWaiting()});
 const lector=()=>caches.open(C).then(c=>Promise.all(OCR.map(u=>c.match(u).then(h=>h||caches.match(u).then(o=>o?c.put(u,o):fetch(u).then(r=>r.ok&&!r.redirected&&c.put(u,r)))).catch(()=>{}))));
 self.addEventListener("activate",e=>{e.waitUntil(self.clients.claim().then(()=>lector()).then(()=>caches.keys()).then(k=>Promise.all(k.filter(x=>x!==C&&x.startsWith("misgastos")).map(x=>caches.delete(x)))))});

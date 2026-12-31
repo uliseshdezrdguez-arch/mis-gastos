@@ -14,7 +14,7 @@
 :root{color-scheme:light dark;--bg:var(--ld0);--card:var(--ld1);--ink:var(--ld2);--mut:var(--ld3);--line:var(--ld4);--sky:#4fb3e8;--band:var(--ld5);--bandink:var(--ld6);--or:#ff7a1a;--in:var(--ld7);--out:var(--ld8)}
 :root{--ld0:#f4f8fb;--ld1:#fff;--ld2:#10223a;--ld3:#4d6178;--ld4:#d8e3ec;--ld5:#4fb3e8;--ld6:#0b1a2c;--ld7:#0f7a4a;--ld8:#b8430b;--ld9:#7a1d00;--ld10:#fff1e6;--ld11:#9a3c00}
 @media(prefers-color-scheme:dark){:root{--ld0:#0b1726;--ld1:#12233a;--ld2:#e8f0f8;--ld3:#9fb3c8;--ld4:#22374f;--ld5:#123c5c;--ld6:#eaf5fd;--ld7:#4fd39a;--ld8:#ff9a55;--ld9:#ffb07a;--ld10:#3a2412;--ld11:#ffb07a}}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:-apple-system,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
 h2{font-size:22px;margin-bottom:12px}
@@ -98,7 +98,7 @@ li.m:hover{background:var(--bg)}
    <div><small>Egresos</small><div class="mid" id="kOut">$0</div></div>
    <div><small>Pago MSI del mes</small><div class="mid" id="kMsi">$0</div></div>
   </div>
-  <div class="status" id="status" data-v="13">Guardado en este iPhone · funciona sin internet</div>
+  <div class="status" id="status" data-v="14">Guardado en este iPhone · funciona sin internet</div>
   <div class="login" id="loginBar" hidden><span>No has iniciado sesión: aquí no se ven tus movimientos de la nube.</span><a href="#nube" id="loginGo">Entrar</a></div>
  </div>
 </header>
@@ -393,7 +393,7 @@ $("cExit").addEventListener("click",async()=>{if($("cExit").textContent==="Cerra
 $("bak").addEventListener("click",async()=>{const t=JSON.stringify({app:"misgastos",v:1,exportado:new Date().toISOString(),movs:st.rows});try{await navigator.clipboard.writeText(t);$("bakMsg").textContent="Respaldo copiado. Pégalo en Notas, Archivos o un correo."}catch{$("impTxt").value=t;$("bakMsg").textContent="Selecciona el texto de la caja y cópialo."}});
 $("imp").addEventListener("click",()=>{try{const o=JSON.parse($("impTxt").value);const arr=Array.isArray(o)?o:o.movs;if(!Array.isArray(arr))throw 0;let n=0;arr.forEach(x=>{if(!x||!x.fecha||!x.tipo)return;const id=String(x.id||uid());const loc=all.find(r=>r.id===id);const r=norm({...x,id,sucio:true});if(!loc||(r.actualizado||"")>(loc.actualizado||"")){put(r);n++}});save();render();pronto();$("impTxt").value="";$("bakMsg").textContent=`Listo: ${n} movimientos nuevos o actualizados.`}catch{$("bakMsg").textContent="Ese texto no parece un respaldo válido."}});
 try{navigator.storage?.persist?.()}catch{}
-$("ver").textContent="Versión 13 · "+location.host;
+$("ver").textContent="Versión 14 · "+location.host;
 if("serviceWorker" in navigator){
  navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{});
  let rl=false;navigator.serviceWorker.addEventListener("controllerchange",()=>{if(rl)return;rl=true;const busy=$("fMonto").value||$("fConcepto").value||$("cEmail").value||$("impTxt").value;if(!busy)location.reload()});
